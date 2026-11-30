@@ -3,6 +3,14 @@
 Changes to the KawaConnect overlay (`kc/`) on top of upstream Zammad.
 Upstream's own changes are in the root `CHANGELOG.md`.
 
+## 0.0.22 (2026-11-30)
+
+- SMS (FreePBX, RingCentral) and Teams chat replies thread into the existing ticket in any waiting state
+  (waiting for reply, pending reminder, pending action, on-site, project) however long ago it was
+  updated, and the ticket goes back to open. Before, only tickets updated within the 24-hour thread
+  window matched, so a late reply opened a new ticket. Closed tickets keep the 15-minute reopen rule;
+  merged tickets never match. Shared lookup Kc::ConversationTicketLookup (MR !4).
+
 ## 0.0.21 (2026-11-24)
 
 - Upstream sync to zammad develop dd6c9e5812 (94 commits since cf01d43993).
