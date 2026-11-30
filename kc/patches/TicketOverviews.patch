@@ -1,8 +1,8 @@
 diff --git a/app/frontend/apps/desktop/pages/ticket-overviews/views/TicketOverviews.vue b/app/frontend/apps/desktop/pages/ticket-overviews/views/TicketOverviews.vue
-index 17871db551..2f03a028a5 100644
+index ac8f499b2..3416ce33c 100644
 --- a/app/frontend/apps/desktop/pages/ticket-overviews/views/TicketOverviews.vue
 +++ b/app/frontend/apps/desktop/pages/ticket-overviews/views/TicketOverviews.vue
-@@ -11,6 +11,8 @@ import LayoutSidebar from '#desktop/components/layout/LayoutSidebar.vue'
+@@ -14,6 +14,8 @@ import LayoutSidebar from '#desktop/components/layout/LayoutSidebar.vue'
  import { SidebarName } from '#desktop/components/layout/types.ts'
  import DragAndDropBulkWrapper from '#desktop/components/Ticket/DragAndDropBulk/DragAndDropBulkWrapper.vue'
  import { useDragAndDropBulk } from '#desktop/components/Ticket/DragAndDropBulk/useDragAndDropBulk.ts'
@@ -10,16 +10,16 @@ index 17871db551..2f03a028a5 100644
 +import { useKcBulkMerge } from '#desktop/components/Ticket/KcTicketBulkMergeFlyout/useKcBulkMerge.ts'
  import TicketBulkEditButton from '#desktop/components/Ticket/TicketBulkEditButton.vue'
  import { useTicketBulkEdit } from '#desktop/components/Ticket/TicketBulkEditFlyout/useTicketBulkEdit.ts'
- import TicketList from '#desktop/pages/ticket-overviews/components/TicketList.vue'
-@@ -100,6 +102,7 @@ const breadcrumbItems = computed(() => [
- ])
+ import { useListKeyboardNavigation } from '#desktop/composables/useListKeyboardNavigation.ts'
+@@ -139,6 +141,7 @@ const onSidebarKeydown = (event: KeyboardEvent) => {
+ }
  
  const { checkedTicketIds, openBulkEditFlyout, bulkSelector } = useTicketBulkEdit()
 +const { openBulkMergeFlyout } = useKcBulkMerge(checkedTicketIds)
  
  const {
    isActive: isDragAndDropActive,
-@@ -134,6 +137,10 @@ const {
+@@ -173,6 +176,10 @@ const {
        content-padding
      >
        <template #headerRight>
