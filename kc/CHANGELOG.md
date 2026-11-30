@@ -5,6 +5,7 @@ Upstream's own changes are in the root `CHANGELOG.md`.
 
 ## 0.0.22 (2026-11-30)
 
+- Upstream sync to zammad develop 4be6abe8c5 (70 commits since the 0.0.21 sync); merged without conflicts.
 - SMS (FreePBX, RingCentral) and Teams chat replies thread into the existing ticket in any waiting state
   (waiting for reply, pending reminder, pending action, on-site, project) however long ago it was
   updated, and the ticket goes back to open. Before, only tickets updated within the 24-hour thread
