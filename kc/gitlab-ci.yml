@@ -57,6 +57,14 @@ test-conversation-reopen:
     - gem install activerecord:8.1.4 sqlite3:2.10.2 rspec:3.13.2 --no-document
     - ruby kc/test/recent_conversation_reopen_test.rb
 
+test-sms-ticket-lookup:
+  stage: test
+  tags: [linux]
+  image: ruby:3.4-slim
+  script:
+    - gem install activerecord:8.1.4 sqlite3:2.10.2 rspec:3.13.2 --no-document
+    - ruby kc/test/sms_ticket_lookup_test.rb
+
 verify-sms-blocklist:
   stage: test
   tags: [linux]
@@ -96,7 +104,7 @@ verify-frontend-load-order:
 
 build:
   extends: .docker-build
-  needs: [verify-patches, test-conversation-reopen, verify-sms-blocklist, verify-graph-read-mail, verify-group-chats, verify-frontend-load-order]
+  needs: [verify-patches, test-conversation-reopen, test-sms-ticket-lookup, verify-sms-blocklist, verify-graph-read-mail, verify-group-chats, verify-frontend-load-order]
   variables:
     IMAGE: zammad-kc
     CONTEXT: .

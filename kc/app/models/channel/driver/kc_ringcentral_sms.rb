@@ -349,7 +349,7 @@ class Channel::Driver::KcRingcentralSms
     # Look for an existing open ticket matching this conversation
     if candidates.any?
       existing = find_existing_ticket(candidates, thread_window)
-      return existing if existing
+      return Kc::SmsTicketLookup.reopen_if_pending(existing) if existing
 
       recent = Kc::RecentConversationReopen.call(
         preferences_key: :ringcentral_sms,
@@ -491,23 +491,12 @@ class Channel::Driver::KcRingcentralSms
     candidates = Array(candidates).compact.uniq
     return nil if candidates.empty?
 
-    closed_state_ids = Ticket::State
-                         .joins(:state_type)
-                         .where(ticket_state_types: { name: 'closed' })
-                         .select(:id)
-
-    # preferences is YAML; the key is stored quoted, so match the whole value
-    # rather than a substring (a pair key is a substring of a group key).
     like_sql  = Array.new(candidates.size, 'preferences LIKE ?').join(' OR ')
     like_args = candidates.map { |key| "%conversation_key: \"#{ActiveRecord::Base.sanitize_sql_like(key)}\"%" }
 
-    scope = Ticket.where(like_sql, *like_args).order(updated_at: :desc)
-    scope = scope.where('updated_at >= ?', thread_window.hours.ago) if thread_window.to_i.positive?
+    scope = Ticket.where(like_sql, *like_args)
 
-    open_ticket = scope.where.not(state_id: closed_state_ids).first
-    return open_ticket if open_ticket || !include_closed
-
-    scope.first
+    Kc::SmsTicketLookup.call(scope, thread_window, include_closed: include_closed)
   end
 
   def thread_window_hours(channel)
