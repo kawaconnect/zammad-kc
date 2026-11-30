@@ -303,7 +303,7 @@ class Channel::Driver::KcFreepbx
     candidates = conversation_key_candidates(our_phone, others)
     if candidates.any?
       existing = find_existing_ticket(candidates, thread_window_hours(channel))
-      return existing if existing
+      return Kc::ConversationTicketLookup.reopen_if_pending(existing) if existing
 
       recent = Kc::RecentConversationReopen.call(
         preferences_key: PREFS_KEY,
@@ -439,23 +439,13 @@ class Channel::Driver::KcFreepbx
     candidates = Array(candidates).compact.uniq
     return nil if candidates.empty?
 
-    closed_state_ids = Ticket::State
-                         .joins(:state_type)
-                         .where(ticket_state_types: { name: 'closed' })
-                         .select(:id)
-
     like_sql  = Array.new(candidates.size, 'preferences LIKE ?').join(' OR ')
     like_args = candidates.map { |key| "%conversation_key: \"#{ActiveRecord::Base.sanitize_sql_like(key)}\"%" }
 
     scope = Ticket.where('preferences LIKE ?', "%#{PREFS_KEY}:%")
                   .where(like_sql, *like_args)
-                  .order(updated_at: :desc)
-    scope = scope.where('updated_at >= ?', thread_window.hours.ago) if thread_window.to_i.positive?
 
-    open_ticket = scope.where.not(state_id: closed_state_ids).first
-    return open_ticket if open_ticket || !include_closed
-
-    scope.first
+    Kc::ConversationTicketLookup.call(scope, thread_window, include_closed: include_closed)
   end
 
   def thread_window_hours(channel)

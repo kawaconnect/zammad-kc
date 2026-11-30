@@ -295,7 +295,7 @@ class Channel::Driver::KcMicrosoftTeamsChat
     # Look for an existing open ticket matching this conversation
     if conversation_key.present?
       existing = find_existing_ticket(conversation_key, thread_window)
-      return existing if existing
+      return Kc::ConversationTicketLookup.reopen_if_pending(existing) if existing
 
       recent = Kc::RecentConversationReopen.call(
         preferences_key: :teams_chat, conversation_key: conversation_key,
@@ -827,23 +827,9 @@ class Channel::Driver::KcMicrosoftTeamsChat
     # Sanitize the conversation key for SQL LIKE to prevent wildcard injection
     sanitized_key = ActiveRecord::Base.sanitize_sql_like(conversation_key)
 
-    closed_state_ids = Ticket::State
-                         .joins(:state_type)
-                         .where(ticket_state_types: { name: 'closed' })
-                         .select(:id)
-
     scope = Ticket.where('preferences LIKE ?', "%#{sanitized_key}%")
-                  .where.not(state_id: closed_state_ids)
-                  .order(updated_at: :desc)
 
-    # If thread_window is 0, always return the most recent open ticket
-    if thread_window == 0
-      return scope.first
-    end
-
-    # Only return a ticket if it was updated within the thread window
-    cutoff = thread_window.hours.ago
-    scope.where('updated_at >= ?', cutoff).first
+    Kc::ConversationTicketLookup.call(scope, thread_window)
   end
 
   def thread_window_hours(channel)
