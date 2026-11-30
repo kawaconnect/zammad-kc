@@ -9,6 +9,20 @@ import { convertFileList } from '#shared/utils/files.ts'
 
 import type { Component } from 'vue'
 
+// The editor shows a line after a line break that ends a block, HTML does not: there, the last
+//   break of a block starts no line. `htmlCleanup` removes the added break where HTML enters the editor.
+const addTrailingLineBreaks = (container: HTMLDivElement) => {
+  container.querySelectorAll('p, h1, h2, h3, h4, h5, h6').forEach((block) => {
+    // The break may be formatted, inside the marks around the end of the line.
+    let last = block.lastChild
+    while (last?.lastChild) last = last.lastChild
+
+    if (last?.nodeName === 'BR') last.after(document.createElement('br'))
+  })
+
+  return container
+}
+
 const addTableClasses = (container: HTMLDivElement) => {
   container.querySelectorAll('table').forEach((table) => {
     // Skip tables that are nested within blockquote elements.
@@ -28,6 +42,7 @@ export const transformEditorHtml = (htmlContent: string): string => {
 
   container.innerHTML = htmlContent
 
+  container = addTrailingLineBreaks(container)
   container = addTableClasses(container)
 
   return container.innerHTML
@@ -143,11 +158,14 @@ const autoUpdatePosition = (editor: Editor, element: HTMLElement, anchor?: HTMLE
   return setAutoUpdate(editor, element, anchor)
 }
 
+export const isInFloatingPopover = (target: Element) =>
+  !!target.closest('[data-id="floating-popover"]')
+
 const createHandleCloseOnClick = (editor: Editor, options?: SetFloatingPopoverOptions) => {
   const handleCloseOnClick = (event: MouseEvent) => {
     const target = event.target as HTMLElement
 
-    if (target.closest('[data-id="floating-popover"]')) return
+    if (isInFloatingPopover(target)) return
     // Editor handles click itself
     if (target.closest('[data-type="editor"]')) return
     // A select dropdown of the popover's own form teleports to the body, so a click in it lands
@@ -199,19 +217,17 @@ export const setFloatingPopover = <T extends object>(
   document.addEventListener('click', clickHandler)
 
   // Every caller destroys the popover when it closes, so this is where the position updates and the
-  //   click handler stop.
+  //   click handler stop, and the element leaves the body.
   const destroy = virtualComponent.destroy.bind(virtualComponent)
 
   // Callers close the popover only through editor commands, which a destroyed editor no longer runs.
-  const handleEditorDestroy = () => {
-    virtualComponent.element?.remove()
-    virtualComponent.destroy()
-  }
+  const handleEditorDestroy = () => virtualComponent.destroy()
 
   virtualComponent.destroy = () => {
     stopAutoUpdate?.()
     document.removeEventListener('click', clickHandler)
     editor.off('destroy', handleEditorDestroy)
+    virtualComponent.element?.remove()
     destroy()
   }
 

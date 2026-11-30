@@ -1026,7 +1026,7 @@ class ZammadFormFieldCapybaraElementDelegator < SimpleDelegator
     panel = date_picker_panel
     hour  = twelve_hour_clock?(panel) ? datetime.strftime('%I') : datetime.strftime('%H')
 
-    # The number inputs apply their value once they are left.
+    # A time input applies its value once it is complete or left.
     panel.find('input[aria-label="Hours"]').fill_in(with: hour).send_keys(:tab)
     panel.find('input[aria-label="Minutes"]').fill_in(with: datetime.strftime('%M')).send_keys(:tab)
 
@@ -1058,7 +1058,7 @@ class ZammadFormFieldCapybaraElementDelegator < SimpleDelegator
   end
 
   # The segmented input takes the digits group by group from the first one, a trailing tab leaves
-  #   the field and settles the entry. Keys only: a click behind the groups would open the panel.
+  #   the field and settles the entry. Keys only: a click would open the panel.
   def type_date_segments(text)
     raise 'Typing into date fields is not supported on the mobile view, use select_date or select_datetime instead' if !desktop_view?
 

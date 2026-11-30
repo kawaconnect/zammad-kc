@@ -7,7 +7,9 @@ import {
   claimInlineImages,
   getEditorFormId,
 } from '#shared/components/Form/fields/FieldEditor/features/image-handler/inlineImageUploads.ts'
-import buildMentionSuggestion from '#shared/components/Form/fields/FieldEditor/features/suggestions/suggestions.ts'
+import buildMentionSuggestion, {
+  openSuggestion,
+} from '#shared/components/Form/fields/FieldEditor/features/suggestions/suggestions.ts'
 import type { FormFieldContext } from '#shared/components/Form/types/field.ts'
 import { getNodeByName } from '#shared/components/Form/utils.ts'
 import type { StoredFile } from '#shared/graphql/types.ts'
@@ -29,7 +31,7 @@ import type { Ref } from 'vue'
 
 export const EXTENSION_NAME = 'mentionKnowledgeBase'
 
-const ACTIVATOR = '??'
+export const KNOWLEDGE_BASE_ACTIVATOR = '??'
 
 const toRelatedMention = (
   answer: MentionKnowledgeBaseRelatedAnswer,
@@ -99,11 +101,7 @@ export default (context: Ref<FormFieldContext<FieldEditorProps>>) => {
   return Mention.extend({
     name: EXTENSION_NAME,
     addCommands: () => ({
-      openKnowledgeBaseMention:
-        () =>
-        // TODO: Check if this explicit typing is still needed after the stable release of next TipTap version.
-        ({ chain }: CommandProps) =>
-          chain().insertContent(` ${ACTIVATOR}`).run(),
+      openKnowledgeBaseMention: () => openSuggestion(KNOWLEDGE_BASE_ACTIVATOR),
       insertKnowledgeBaseAnswer:
         (translationId: ID) =>
         ({ editor, dispatch }: CommandProps) => {
@@ -148,7 +146,7 @@ export default (context: Ref<FormFieldContext<FieldEditorProps>>) => {
     },
   }).configure({
     suggestion: buildMentionSuggestion<MentionKnowledgeBaseItem | MentionKnowledgeBaseRelatedItem>({
-      activator: ACTIVATOR,
+      activator: KNOWLEDGE_BASE_ACTIVATOR,
       type: 'knowledge-base',
       label: __('Knowledge base articles'),
       placeholder: __('Start typing to search in knowledge base…'),

@@ -6,8 +6,10 @@ import { computed, ref, watch, type Ref } from 'vue'
 import {
   buildFormatParts,
   completeYear,
+  enterDigit,
   TIME_KINDS,
   toDateFnsFormat,
+  wrap,
   type SegmentKind,
   type SegmentSpec,
   type YearWindow,
@@ -46,12 +48,6 @@ const defaultTimeValue = (spec: SegmentSpec, time: TimeOfDay) => {
   return formatDate(new Date(2000, 0, 1, time.hours, time.minutes), spec.token)
 }
 
-const wrap = (value: number, min: number, max: number) => {
-  if (value > max) return min
-  if (value < min) return max
-  return value
-}
-
 export const useSegmentedDateInput = (options: UseSegmentedDateInputOptions) => {
   const parts = computed(() => buildFormatParts(options.format.value))
 
@@ -87,6 +83,9 @@ export const useSegmentedDateInput = (options: UseSegmentedDateInputOptions) => 
 
   // The focus came from a pointer, so the click that follows picks the group.
   let pointerFocus = false
+
+  // A character was just typed, so a space that follows is the separator of the format.
+  let separatorDue = false
 
   const display = (index: number) => {
     const spec = segments.value[index]
@@ -252,6 +251,8 @@ export const useSegmentedDateInput = (options: UseSegmentedDateInputOptions) => 
   }
 
   const activate = (index: number) => {
+    separatorDue = false
+
     const pending = finishPendingGroup()
 
     activeIndex.value = Math.min(Math.max(index, 0), lastIndex.value)
@@ -294,13 +295,12 @@ export const useSegmentedDateInput = (options: UseSegmentedDateInputOptions) => 
 
     if (spec.kind === 'meridiem') return
 
-    let candidate = typed + digit
-    if (Number(candidate) > spec.max) candidate = digit
+    const { entry, complete } = enterDigit(spec, typed, digit)
 
-    values.value[index] = candidate
-    typed = candidate
+    values.value[index] = entry
+    typed = entry
 
-    if (candidate.length >= spec.length || Number(candidate) * 10 > spec.max) advance()
+    if (complete) advance()
     else selectActive()
   }
 
@@ -311,10 +311,14 @@ export const useSegmentedDateInput = (options: UseSegmentedDateInputOptions) => 
 
   const inputCharacter = (character: string) => {
     const spec = segments.value[activeIndex.value]
+    const isMeridiem = spec.kind === 'meridiem' && /[ap]/i.test(character)
+
+    // A mark keeps the separator due, the space of a separator like `. ` or `, ` follows it.
+    if (/[a-z0-9 ]/i.test(character)) separatorDue = /\d/.test(character) || isMeridiem
 
     if (/\d/.test(character)) {
       inputDigit(character)
-    } else if (spec.kind === 'meridiem' && /[ap]/i.test(character)) {
+    } else if (isMeridiem) {
       inputMeridiem(character)
     } else if (typed && !/[a-z0-9]/i.test(character)) {
       // A typed separator finishes the group, like in the native date input.
@@ -363,23 +367,37 @@ export const useSegmentedDateInput = (options: UseSegmentedDateInputOptions) => 
 
     if (direct) {
       values.value = segments.value.map((spec) => formatDate(direct, spec.token))
-      return
+      return true
     }
 
     const numbers = pasted.match(/\d+/g) ?? []
     const meridiem = pasted.match(/am|pm/i)?.[0].toLowerCase()
     let position = 0
 
-    values.value = segments.value.map((spec) => {
+    // A number longer than its group, a date copied without separators say, goes on into the
+    // groups that follow, each filled to its length.
+    let rest = ''
+
+    const filled = segments.value.map((spec) => {
       if (spec.kind === 'meridiem') return meridiem ?? null
 
-      const number = numbers[position]
-      position += 1
+      if (!rest) {
+        rest = numbers[position] ?? ''
+        position += 1
+      }
 
-      if (number === undefined) return null
+      if (!rest) return null
+
+      const number = rest.slice(0, spec.length)
+      rest = rest.slice(spec.length)
 
       return completeYear(spec, number, options.yearWindow?.value)
     })
+
+    if (rest) return false
+
+    values.value = filled
+    return true
   }
 
   const segmentAt = (caret: number) => {
@@ -439,6 +457,7 @@ export const useSegmentedDateInput = (options: UseSegmentedDateInputOptions) => 
         return
     }
 
+    separatorDue = false
     event.preventDefault()
   }
 
@@ -468,7 +487,11 @@ export const useSegmentedDateInput = (options: UseSegmentedDateInputOptions) => 
     const pasted = event.clipboardData?.getData('text').trim()
     if (!pasted) return
 
-    fillFromText(pasted)
+    separatorDue = false
+
+    // Digits left over once every group is filled match no date, so the groups stay as they were.
+    if (!fillFromText(pasted)) return
+
     typed = ''
     selectActive()
     apply()
@@ -499,6 +522,17 @@ export const useSegmentedDateInput = (options: UseSegmentedDateInputOptions) => 
       if (hasFocus()) activate(backwards ? lastIndex.value : 0)
     })
   }
+
+  // The label passes its click on to the input, which got no mousedown of its own then.
+  const consumePointerDown = () => {
+    const pointerDown = pointerFocus
+
+    pointerFocus = false
+
+    return pointerDown
+  }
+
+  const expectsSeparator = () => separatorDue
 
   const hasManualSelection = () => {
     const element = options.el.value
@@ -579,6 +613,8 @@ export const useSegmentedDateInput = (options: UseSegmentedDateInputOptions) => 
     onKeydown,
     onMousedown,
     onPaste,
+    consumePointerDown,
+    expectsSeparator,
     hasManualSelection,
     selectFirst,
   }

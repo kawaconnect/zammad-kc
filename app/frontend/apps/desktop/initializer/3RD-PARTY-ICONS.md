@@ -8,6 +8,7 @@
 - `assets/arrow-clockwise.svg`
 - `assets/arrow-counterclockwise.svg`
 - `assets/arrow-repeat.svg`
+- `assets/arrows-angle-contract.svg`
 - `assets/arrows-collapse.svg`
 - `assets/arrows-expand.svg`
 - `assets/arrows-fullscreen.svg`
@@ -24,6 +25,10 @@
 - `assets/camera-video.svg`
 - `assets/camera.svg`
 - `assets/card-list.svg`
+- `assets/caret-down-fill.svg`
+- `assets/caret-left-fill.svg`
+- `assets/caret-right-fill.svg`
+- `assets/caret-up-fill.svg`
 - `assets/chat-left-text.svg`
 - `assets/chat.svg`
 - `assets/check-all.svg`
