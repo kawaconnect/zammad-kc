@@ -49,7 +49,7 @@ end
 repo = File.expand_path('../..', __dir__)
 require "#{repo}/kc/app/services/kc/recent_conversation_reopen"
 require "#{repo}/kc/app/models/concerns/kc/resets_waiting_for_reply_state"
-require "#{repo}/kc/app/services/kc/sms_ticket_lookup"
+require "#{repo}/kc/app/services/kc/conversation_ticket_lookup"
 %w[kc_ringcentral_sms kc_freepbx kc_microsoft_teams_chat].each do |name|
   require "#{repo}/kc/app/models/channel/driver/#{name}"
 end

@@ -303,7 +303,7 @@ class Channel::Driver::KcFreepbx
     candidates = conversation_key_candidates(our_phone, others)
     if candidates.any?
       existing = find_existing_ticket(candidates, thread_window_hours(channel))
-      return Kc::SmsTicketLookup.reopen_if_pending(existing) if existing
+      return Kc::ConversationTicketLookup.reopen_if_pending(existing) if existing
 
       recent = Kc::RecentConversationReopen.call(
         preferences_key: PREFS_KEY,
@@ -445,7 +445,7 @@ class Channel::Driver::KcFreepbx
     scope = Ticket.where('preferences LIKE ?', "%#{PREFS_KEY}:%")
                   .where(like_sql, *like_args)
 
-    Kc::SmsTicketLookup.call(scope, thread_window, include_closed: include_closed)
+    Kc::ConversationTicketLookup.call(scope, thread_window, include_closed: include_closed)
   end
 
   def thread_window_hours(channel)

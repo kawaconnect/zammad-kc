@@ -1,10 +1,10 @@
 # Copyright (C) 2012-2026 Zammad Foundation, https://zammad-foundation.org/
 
-# Finds the ticket an inbound SMS belongs to. A ticket the agent is waiting on
+# Finds the ticket an inbound text or Teams chat message belongs to. A ticket the agent is waiting on
 # (pending reminder, pending action, "waiting for reply", on-site, project)
 # threads however long the customer takes to answer; only plain new/open
 # tickets age out of the thread window. Closed and merged tickets never match.
-class Kc::SmsTicketLookup
+class Kc::ConversationTicketLookup
   PLAIN_STATE_TYPES = %w[new open].freeze
   PENDING_STATE_TYPES = ['pending reminder', 'pending action'].freeze
   EXCLUDED_STATE_TYPES = %w[closed merged].freeze

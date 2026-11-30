@@ -1,8 +1,8 @@
 # Copyright (C) 2012-2026 Zammad Foundation, https://zammad-foundation.org/
 
-# An inbound text threads into the ticket the agent is waiting on, however long
+# An inbound text or Teams message threads into the ticket the agent is waiting on, however long
 # the customer took. Runs against an isolated in-memory database.
-# ruby kc/test/sms_ticket_lookup_test.rb
+# ruby kc/test/conversation_ticket_lookup_test.rb
 require 'active_record'
 require 'active_support/all'
 require 'active_support/testing/time_helpers'
@@ -38,7 +38,11 @@ end
 
 repo = File.expand_path('../..', __dir__)
 require "#{repo}/kc/app/models/concerns/kc/resets_waiting_for_reply_state"
-require "#{repo}/kc/app/services/kc/sms_ticket_lookup"
+require "#{repo}/kc/app/services/kc/conversation_ticket_lookup"
+class Channel
+  module Driver; end
+end
+require "#{repo}/kc/app/models/channel/driver/kc_microsoft_teams_chat"
 
 RSpec.configure do |config|
   config.include ActiveSupport::Testing::TimeHelpers
@@ -52,7 +56,7 @@ RSpec.configure do |config|
   config.after { travel_back }
 end
 
-RSpec.describe Kc::SmsTicketLookup do
+RSpec.describe Kc::ConversationTicketLookup do
   def state(name, type, follow_up: false)
     type_row = Ticket::StateType.find_or_create_by!(name: type)
     Ticket::State.create!(name: name, state_type: type_row, default_follow_up: follow_up)
@@ -127,6 +131,44 @@ RSpec.describe Kc::SmsTicketLookup do
       waiting = ticket(state('waiting for reply', 'open'))
       described_class.reopen_if_pending(waiting)
       expect(waiting.reload.state.name).to eq('waiting for reply')
+    end
+  end
+
+  describe 'Teams chat driver' do
+    let(:driver) { Channel::Driver::KcMicrosoftTeamsChat.new }
+    let(:chat) { 'tenant-1:19:alice@unq.gbl.spaces' }
+
+    def teams_ticket(state, key: chat, idle: 3.days)
+      Ticket.create!(state: state, preferences: { teams_chat: { conversation_key: key } },
+                     created_at: idle.ago - 1.day, updated_at: idle.ago)
+    end
+
+    it 'threads into a waiting for reply chat ticket past the window' do
+      waiting = teams_ticket(state('waiting for reply', 'open'))
+      expect(driver.send(:find_existing_ticket, chat, 24)).to eq(waiting)
+    end
+
+    it 'threads into a pending reminder chat ticket past the window' do
+      pending = teams_ticket(state('pending reminder', 'pending reminder'))
+      expect(driver.send(:find_existing_ticket, chat, 24)).to eq(pending)
+    end
+
+    it 'does not match closed or merged chat tickets' do
+      teams_ticket(state('closed', 'closed'), idle: 1.hour)
+      teams_ticket(state('merged', 'merged'), idle: 1.hour)
+      expect(driver.send(:find_existing_ticket, chat, 24)).to be_nil
+      expect(driver.send(:find_existing_ticket, chat, 0)).to be_nil
+    end
+
+    it 'does not match another sender chat' do
+      teams_ticket(state('waiting for reply', 'open'), key: 'tenant-1:19:bob@unq.gbl.spaces')
+      expect(driver.send(:find_existing_ticket, chat, 24)).to be_nil
+    end
+
+    it 'lets a plain open chat ticket age out of the window' do
+      teams_ticket(open_state)
+      expect(driver.send(:find_existing_ticket, chat, 24)).to be_nil
+      expect(driver.send(:find_existing_ticket, chat, 0)).not_to be_nil
     end
   end
 end
