@@ -193,9 +193,9 @@ Setting.create_if_not_exists(
   frontend:    true
 )
 Setting.create_if_not_exists(
-  title:       __('Language Detection Service'),
+  title:       __('Article - language detection service'),
   name:        'language_detection_article',
-  area:        'Ticket::LanguageDetection',
+  area:        'Ticket::Articles',
   description: __('Defines the backend service for ticket article language detection.'),
   options:     {
     form: [
@@ -213,6 +213,7 @@ Setting.create_if_not_exists(
   },
   state:       '',
   preferences: {
+    prio:           150,
     authentication: true,
     permission:     ['admin.ticket'],
   },
@@ -720,7 +721,7 @@ Setting.create_if_not_exists(
 Setting.create_if_not_exists(
   title:       __('Note - default visibility'),
   name:        'ui_ticket_zoom_article_note_new_internal',
-  area:        'UI::TicketZoom',
+  area:        'Ticket::Articles',
   description: __('Defines the default visibility for new notes.'),
   options:     {
     form: [
@@ -740,7 +741,7 @@ Setting.create_if_not_exists(
   state:       true,
   preferences: {
     prio:       100,
-    permission: ['admin.ui'],
+    permission: ['admin.ticket'],
   },
   frontend:    true
 )
@@ -748,7 +749,7 @@ Setting.create_if_not_exists(
 Setting.create_if_not_exists(
   title:       __('Article - visibility confirmation dialog'),
   name:        'ui_ticket_zoom_article_visibility_confirmation_dialog',
-  area:        'UI::TicketZoom',
+  area:        'Ticket::Articles',
   description: __('Defines if the agent has to accept a confirmation dialog when changing the article visibility to "public".'),
   options:     {
     form: [
@@ -766,8 +767,8 @@ Setting.create_if_not_exists(
   },
   state:       false,
   preferences: {
-    prio:       100,
-    permission: ['admin.ui'],
+    prio:       110,
+    permission: ['admin.ticket'],
   },
   frontend:    true
 )
@@ -775,7 +776,7 @@ Setting.create_if_not_exists(
 Setting.create_if_not_exists(
   title:       __('Email - subject field'),
   name:        'ui_ticket_zoom_article_email_subject',
-  area:        'UI::TicketZoom',
+  area:        'Ticket::Articles',
   description: __('Use subject field for emails. If disabled, the ticket title will be used as subject.'),
   options:     {
     form: [
@@ -795,14 +796,14 @@ Setting.create_if_not_exists(
   state:       false,
   preferences: {
     prio:       200,
-    permission: ['admin.ui'],
+    permission: ['admin.ticket'],
   },
   frontend:    true
 )
 Setting.create_if_not_exists(
   title:       __('Email - full quote'),
   name:        'ui_ticket_zoom_article_email_full_quote',
-  area:        'UI::TicketZoom',
+  area:        'Ticket::Articles',
   description: __('Enable if you want to quote the full email in your answer. The quoted email will be put at the end of your answer. If you just want to quote a certain phrase, just mark the text and press reply (this feature is always available).'),
   options:     {
     form: [
@@ -822,14 +823,14 @@ Setting.create_if_not_exists(
   state:       false,
   preferences: {
     prio:       220,
-    permission: ['admin.ui'],
+    permission: ['admin.ticket'],
   },
   frontend:    true
 )
 Setting.create_if_not_exists(
   title:       __('Email - quote header'),
   name:        'ui_ticket_zoom_article_email_full_quote_header',
-  area:        'UI::TicketZoom',
+  area:        'Ticket::Articles',
   description: __('Enable if you want a timestamped reply header to be automatically inserted in front of quoted messages.'),
   options:     {
     form: [
@@ -849,7 +850,7 @@ Setting.create_if_not_exists(
   state:       true,
   preferences: {
     prio:       240,
-    permission: ['admin.ui'],
+    permission: ['admin.ticket'],
   },
   frontend:    true
 )
@@ -1348,7 +1349,7 @@ Setting.create_if_not_exists(
   title:       __('Automatic account link on initial logon'),
   name:        'auth_third_party_auto_link_at_inital_login',
   area:        'Security::ThirdPartyAuthentication',
-  description: __('Enables the automatic linking of an existing account on initial login via a third party application. If this is disabled, an existing user must first log into Zammad and then link his "Third Party" account to his Zammad account via Profile -> Linked Accounts.'),
+  description: __('Enables the automatic linking of an existing account on initial login via a third party application. If this is disabled, an existing user must first log into Zammad and then link his "Third Party" account to his Zammad account via Profile -> Linked Accounts. The email address sent by the identity provider is trusted as is, so only enable this if all configured identity providers verify email addresses.'),
   options:     {
     form: [
       {
@@ -6369,7 +6370,7 @@ Setting.create_if_not_exists(
   title:       __('Authentication via %s'),
   name:        'auth_sso',
   area:        'Security::ThirdPartyAuthentication',
-  description: __('Enables button for user authentication via %s. The button will redirect to /auth/sso on user interaction. Configure trusted proxy IP addresses or CIDR ranges from which authentication headers (%s, %s, %s) are accepted. Leave empty to accept from any IP (not recommended for production).'),
+  description: __('Enables button for user authentication via %s. The button will redirect to /auth/sso on user interaction. The allowed IP addresses are matched against the client address of each SSO request. The login source defines where Zammad reads the user login from; all other sources are ignored.'),
   options:     {
     form: [
       {
@@ -6385,10 +6386,10 @@ Setting.create_if_not_exists(
     ],
   },
   preferences: {
-    controller:             'SettingsAreaSwitch',
-    sub:                    ['auth_sso_trusted_ips'],
+    controller:             'SettingsAreaSwitchSso',
+    sub:                    %w[auth_sso_trusted_ips auth_sso_login_source],
     title_i18n:             [__('SSO')],
-    description_i18n:       [__('SSO'), 'REMOTE_USER', 'HTTP_REMOTE_USER', 'X-Forwarded-User'],
+    description_i18n:       [__('SSO')],
     permission:             ['admin.security'],
     online_service_disable: true,
   },
@@ -6397,18 +6398,19 @@ Setting.create_if_not_exists(
 )
 
 Setting.create_if_not_exists(
-  title:       __('Trusted SSO Proxy IPs'),
+  title:       __('Allowed SSO IP addresses'),
   name:        'auth_sso_trusted_ips',
   area:        'Security::ThirdPartyAuthentication::SSO',
-  description: __('Comma-separated list of trusted proxy IP addresses or CIDR ranges for SSO header acceptance.'),
+  description: __('Comma-separated list of IP addresses or CIDR ranges that may sign in via SSO.'),
   options:     {
     form: [
       {
-        display:     __('Trusted SSO Proxy IPs'),
+        display:     __('Allowed SSO IP addresses'),
         null:        true,
         name:        'auth_sso_trusted_ips',
         tag:         'input',
         placeholder: '192.168.1.1, 10.0.0.0/8',
+        help:        __('IP addresses or CIDR ranges that may sign in via SSO, separated by commas. Matched against the client address Zammad determines for the request, so /auth/sso must only be reachable through the authenticating proxy.'),
       },
     ],
   },
@@ -6418,6 +6420,37 @@ Setting.create_if_not_exists(
     online_service_disable: true,
   },
   state:       '',
+  frontend:    false
+)
+
+Setting.create_if_not_exists(
+  title:       __('SSO login source'),
+  name:        'auth_sso_login_source',
+  area:        'Security::ThirdPartyAuthentication::SSO',
+  description: __('Defines which source Zammad reads the user login of an SSO request from. Any other source is ignored.'),
+  options:     {
+    form: [
+      {
+        display:   __('SSO login source'),
+        null:      false,
+        name:      'auth_sso_login_source',
+        tag:       'select',
+        options:   {
+          'any'                     => __('Any (REMOTE_USER, Remote-User, X-Forwarded-User)'),
+          'remote_user_variable'    => __('REMOTE_USER variable'),
+          'remote_user_header'      => __('Remote-User header'),
+          'x_forwarded_user_header' => __('X-Forwarded-User header'),
+        },
+        translate: true,
+      },
+    ],
+  },
+  preferences: {
+    permission:             ['admin.security'],
+    validations:            ['Setting::Validation::SsoLoginSource'],
+    online_service_disable: true,
+  },
+  state:       'any',
   frontend:    false
 )
 

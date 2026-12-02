@@ -239,13 +239,7 @@ returns
     rescue Net::IMAP::ResponseParseError => e
       raise if e.message.exclude?('unknown token')
 
-      notice = <<~NOTICE
-        One of your incoming emails could not be imported (#{e.message}).
-        Please remove it from your inbox directly
-        to prevent Zammad from trying to import it again.
-      NOTICE
-      Rails.logger.error "Net::IMAP failed to parse message #{message_id}: #{e.message} (#{e.class})"
-      Rails.logger.error '(See https://github.com/zammad/zammad/issues/2754 for more details)'
+      notice = unparsable_message_notice(message_id, e)
 
       # net-imap closes the connection on a parse error, so the remaining messages need a new one.
       setup_connection(@options)
@@ -283,44 +277,34 @@ returns
       return MessageResult.new(success: false)
     end
 
-    # Decided before the body fetch, which would set \Seen and hide the message from the next keep_on_server run.
-    too_large_info = message_validator.too_large?
-    if too_large_info && Setting.get('postmaster_send_reject_if_mail_too_large') != true
-      info = "  - ignore message #{count}/#{count_all} - because message is too large (is:#{too_large_info[0]} MB/max:#{too_large_info[1]} MB)"
-      Rails.logger.info info
+    # do not process too big messages, instead send a postmaster reply composed from the headers fetched above
+    if (too_large_info = message_validator.too_large?)
+      if Setting.get('postmaster_send_reject_if_mail_too_large') == true
+        info = "  - ignore message #{count}/#{count_all} - because message is too large, replying as postmaster (is:#{too_large_info[0]} MB/max:#{too_large_info[1]} MB)"
+        Rails.logger.info info
+        after_action = [:notice, "#{info}\n"]
+        process_oversized_mail(@channel, message_meta.attr['RFC822.HEADER'].to_s, message_meta.attr['RFC822.SIZE'])
+      else
+        info = "  - ignore message #{count}/#{count_all} - because message is too large (is:#{too_large_info[0]} MB/max:#{too_large_info[1]} MB)"
+        Rails.logger.info info
 
-      return MessageResult.new(success: false, after_action: [:too_large_ignored, "#{info}\n"])
-    end
-
-    # fetch message body
-    msg = begin
-      Timeout.timeout(FETCH_MSG_TIMEOUT) do
-        key = fetch_message_body_key(@options)
-        uid_fetch_message(message_id, key)&.attr&.dig(key)
+        return MessageResult.new(success: false, after_action: [:too_large_ignored, "#{info}\n"])
       end
-    rescue Timeout::Error => e
-      Rails.logger.error "Unable to fetch email from #{count}/#{count_all} from server (#{@options[:host]}/#{@options[:user]}): #{e.inspect}"
-      raise e
-    end
+    else
+      msg = fetch_message_body(message_id, count, count_all)
+      if !msg
+        Rails.logger.info "  - ignore message #{count}/#{count_all} - because message (UID #{message_id}) was removed from the server before its body could be fetched"
 
-    if !msg
-      Rails.logger.info "  - ignore message #{count}/#{count_all} - because message (UID #{message_id}) was removed from the server before its body could be fetched"
+        return MessageResult.new(success: false)
+      end
 
-      return MessageResult.new(success: false)
-    end
+      if (unprocessed = process_message(msg, count, count_all))
+        # Not even an error ticket could be created. The body fetch above implicitly set \Seen, which would hide
+        #   the message from the next run with keep_on_server, so it is made unread again to be retried.
+        keep_unread(message_id, count, count_all) if @keep_on_server
 
-    # do not process too big messages, instead download & send postmaster reply
-    if too_large_info
-      info = "  - download message #{count}/#{count_all} - ignore message because it's too large (is:#{too_large_info[0]} MB/max:#{too_large_info[1]} MB)"
-      Rails.logger.info info
-      after_action = [:notice, "#{info}\n"]
-      process_oversized_mail(@channel, msg)
-    elsif (unprocessed = process_message(msg, count, count_all))
-      # Not even an error ticket could be created. The body fetch above implicitly set \Seen, which would hide
-      #   the message from the next run with keep_on_server, so it is made unread again to be retried.
-      keep_unread(message_id, count, count_all) if @keep_on_server
-
-      return unprocessed
+        return unprocessed
+      end
     end
 
     # delete email from server after article was created
@@ -338,6 +322,16 @@ returns
     end
 
     MessageResult.new(success: true, after_action: after_action)
+  end
+
+  def fetch_message_body(message_id, count, count_all)
+    Timeout.timeout(FETCH_MSG_TIMEOUT) do
+      key = fetch_message_body_key(@options)
+      uid_fetch_message(message_id, key)&.attr&.dig(key)
+    end
+  rescue Timeout::Error => e
+    Rails.logger.error "Unable to fetch email from #{count}/#{count_all} from server (#{@options[:host]}/#{@options[:user]}): #{e.inspect}"
+    raise e
   end
 
   # Fetching the body with RFC822 implicitly sets \Seen (RFC 3501), and with keep_on_server the next run lists
@@ -403,7 +397,7 @@ returns
 
       # A plain EXPUNGE would also remove messages that another client has only flagged as deleted.
       # IMAP4rev2 includes UIDPLUS without announcing it (RFC 9051).
-      if @imap.capabilities.intersect?(%w[UIDPLUS IMAP4rev2])
+      if @imap.capable?('UIDPLUS') || @imap.capable?('IMAP4rev2')
         @imap.uid_expunge(message_id)
       else
         @imap.expunge
@@ -414,9 +408,25 @@ returns
   def fetch_headers(message_id)
     message_meta = Timeout.timeout(FETCH_METADATA_TIMEOUT) do
       uid_fetch_message(message_id, ['RFC822.HEADER'])
+    rescue Net::IMAP::ResponseParseError => e
+      raise if e.message.exclude?('unknown token')
+
+      # net-imap closes the connection on a parse error, so no further message can be checked.
+      raise UnreadableMessageError, unparsable_message_notice(message_id, e)
     end
 
     self.class.extract_rfc822_headers(message_meta)
+  end
+
+  def unparsable_message_notice(message_id, error)
+    Rails.logger.error "Net::IMAP failed to parse message #{message_id}: #{error.message} (#{error.class})"
+    Rails.logger.error '(See https://github.com/zammad/zammad/issues/2754 for more details)'
+
+    <<~NOTICE
+      One of your incoming emails could not be imported (#{error.message}).
+      Please remove it from your inbox directly
+      to prevent Zammad from trying to import it again.
+    NOTICE
   end
 
   # The server may send untagged FETCH responses for other messages during the command (RFC 3501 section 7),

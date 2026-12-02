@@ -577,6 +577,8 @@ export type ChannelEmailGuessConfigurationResult = {
   __typename?: 'ChannelEmailGuessConfigurationResult';
   /** If present, the probing for inbound was successful */
   inboundConfiguration?: Maybe<ChannelEmailInboundConfiguration>;
+  /** If present, the inbound server was reached, but its mailbox holds an email that cannot be read and has to be removed */
+  inboundErrorMessage?: Maybe<Scalars['String']['output']>;
   /** Inbound mailbox data */
   mailboxStats?: Maybe<ChannelEmailInboundMailboxStats>;
   /** If present, the probing for inbound was successful */
@@ -1589,7 +1591,9 @@ export enum EnumTicketStateColorCode {
   /** Ready for action. */
   Open = 'open',
   /** Marked as pending; no immediate action required. */
-  Pending = 'pending'
+  Pending = 'pending',
+  /** Pending reminder whose time has passed; ready for action. */
+  PendingReached = 'pending_reached'
 }
 
 /** Ticket state color code */
