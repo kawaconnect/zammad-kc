@@ -40,7 +40,7 @@ class Kc::RingcentralSmsChannelsController < ApplicationController
     # 'kc_ringcentral_sms_%' filter alone left them out of the payload and
     # App.Setting.get('kc_ringcentral_call_history_ticket') threw
     # "No such setting found!", which aborted render() and blanked the page.
-    Setting.where("name LIKE 'kc_ringcentral_sms_%' OR name LIKE 'kc_ringcentral_call_history_%'").each do |setting|
+    Setting.where("name LIKE 'kc_ringcentral_sms_%' OR name LIKE 'kc_ringcentral_call_history_%' OR name = 'kc_sms_ticket_blocked_numbers'").each do |setting|
       assets = setting.assets(assets)
     end
 

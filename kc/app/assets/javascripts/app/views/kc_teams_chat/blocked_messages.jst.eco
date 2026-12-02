@@ -1,0 +1,30 @@
+<% if not @quarantine: %>
+  <p class="text-muted"><%- @T('"Keep Blocked Messages" is off: blocked messages are only logged. Turn it on to keep copies here for 30 days.') %></p>
+<% end %>
+<% if not @rows.length: %>
+  <p class="text-muted"><%- @T('No blocked messages kept.') %></p>
+<% else: %>
+  <table class="settings-list settings-list--stretch">
+    <thead>
+      <tr>
+        <th style="width: 150px;"><%- @T('Sent') %></th>
+        <th style="width: 200px;"><%- @T('Sender') %></th>
+        <th style="width: 160px;"><%- @T('Blocked by') %></th>
+        <th><%- @T('Message') %></th>
+      </tr>
+    </thead>
+    <tbody>
+      <% for row in @rows: %>
+        <tr>
+          <td><%= row.message_created_at or row.created_at %></td>
+          <td>
+            <%= row.sender_name or '-' %>
+            <% if row.sender_email: %><div class="text-muted"><%= row.sender_email %></div><% end %>
+          </td>
+          <td><code><%= row.matched_rule %></code></td>
+          <td style="white-space: pre-wrap; word-break: break-word;"><%= (row.body or '').substring(0, 1000) %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+<% end %>

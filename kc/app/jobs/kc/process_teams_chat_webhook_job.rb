@@ -53,6 +53,7 @@ class Kc::ProcessTeamsChatWebhookJob < ApplicationJob
 
     from      = message['from'] || message[:from] || {}
     from_user = from['user'] || from[:user] || {}
+    from_app  = from['application'] || from[:application] || {}
     body      = message['body'] || message[:body] || {}
 
     sender_id = (from_user['id'] || from_user[:id]).to_s
@@ -83,6 +84,10 @@ class Kc::ProcessTeamsChatWebhookJob < ApplicationJob
       from_user_id:      from_user['id'] || from_user[:id],
       from_display_name: from_user['displayName'] || from_user[:displayName],
       from_email:        nil, # Will be looked up if needed
+      from_upn:          nil,
+      # Bots and apps post as an application, not a user (sender blocklist).
+      from_app_id:           from_app['id'] || from_app[:id],
+      from_app_display_name: from_app['displayName'] || from_app[:displayName],
       body_content:      body['content'] || body[:content],
       body_content_type: body['contentType'] || body[:contentType],
       created_at:        message['createdDateTime'] || message[:createdDateTime],
@@ -100,6 +105,7 @@ class Kc::ProcessTeamsChatWebhookJob < ApplicationJob
         user_info = graph.get_user(message_data[:from_user_id])
         message_data[:from_email] = user_info['mail'] || user_info[:mail] ||
                                          user_info['userPrincipalName'] || user_info[:userPrincipalName]
+        message_data[:from_upn] = user_info['userPrincipalName'] || user_info[:userPrincipalName]
       rescue => e
         Rails.logger.debug { "KC Teams Job: Could not fetch user email: #{e.message}" }
       end

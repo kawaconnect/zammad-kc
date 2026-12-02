@@ -106,6 +106,32 @@
     <button class="btn btn--primary js-saveSettings" style="margin-top: 10px;"><%- @T('Save Settings') %></button>
   </div>
 
+  <div class="kc-teams-blocklist" style="margin-bottom: 20px;">
+    <h2><%- @T('Blocked Senders') %></h2>
+    <table class="settings-list" style="max-width: 700px;">
+      <tr>
+        <td style="width: 280px;">
+          <label for="kc-teams-blocked-senders"><%- @T('Teams blocked senders') %></label>
+          <p class="text-muted" style="margin: 2px 0 0;"><%- @T('Messages from these senders never create tickets or articles (bots, service accounts, assistants). One per line: id:<Entra object id>, app:<bot or app id>, upn:<address> or name:<display name>. A line starting with # is a comment. Other people in the same chat are unaffected.') %></p>
+        </td>
+        <td>
+          <textarea id="kc-teams-blocked-senders" name="blocked_senders" class="form-control" rows="5" style="width: 300px;" placeholder="upn:assistant@example.com"><%= @settings.blocked_senders %></textarea>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <span><%- @T('Keep Blocked Messages') %></span>
+          <p class="text-muted" style="margin: 2px 0 0;"><%- @T('Keep a copy of blocked messages for 30 days to review. They still create no ticket.') %></p>
+        </td>
+        <td>
+          <input type="checkbox" name="blocked_quarantine" <% if @settings.blocked_quarantine: %>checked<% end %>>
+        </td>
+      </tr>
+    </table>
+    <button class="btn btn--primary js-saveBlocklist" style="margin-top: 10px;"><%- @T('Save Blocked Senders') %></button>
+    <button class="btn js-viewBlocked" style="margin-top: 10px;"><%- @T('Blocked Messages') %></button>
+  </div>
+
   <hr>
   <% if !@channels.length: %>
     <table class="settings-list settings-list--stretch settings-list--placeholder">

@@ -3,6 +3,26 @@
 Changes to the KawaConnect overlay (`kc/`) on top of upstream Zammad.
 Upstream's own changes are in the root `CHANGELOG.md`.
 
+## 0.0.23 (2026-12-02)
+
+- Upstream sync to zammad develop 159f44c85 (63 commits since 4be6abe8c5, fork merge 5911855be); merged
+  without conflicts. Patches apply (verify-patches green), upstream anchors 42/42. Checked against the overlay:
+  the TicketsController, Store, MicrosoftGraph and Graph inbound changes touch no method a KC concern overrides
+  or calls (Store dropped `resizable_content?`/`image_oversized?`, the overlay uses neither); the shared form
+  file-field types dropped `dropZoneContainer`/`dropZoneBorder`, the overlay uses neither.
+- Teams sender blocklist: setting `kc_teams_chat_blocked_senders` (KC Extensions > Teams Chat > Blocked
+  Senders), entries `id:<Entra object id>`, `app:<bot or app id>`, `upn:<address>` or `name:<display name>`,
+  one per line. A blocked sender's message creates no user, ticket or article (customer and agent-side
+  captures alike), is logged once without its text, and is left out of other tickets' context notes.
+  Optional quarantine (`kc_teams_chat_blocked_quarantine`, default off) keeps copies for 30 days in
+  `kc_teams_blocked_messages`, listed under "Blocked Messages". The Teams jobs now pass the sender's UPN and,
+  for bot messages, the app id and name. API: `GET/PUT /api/v1/kc/teams_chat_blocklist`
+  (`add`/`remove` or the whole list, `quarantine`), `GET /api/v1/kc/teams_chat_blocked_messages`; permission
+  `admin.kc_teams_blocklist` for API tokens. Empty list = off. CI job `verify-teams-blocklist`.
+- Fix: the SMS ticket blocklist setting was a frontend setting without authentication, so Zammad sent the
+  blocked numbers to signed-out visitors in `/api/v1/signshow`. It is no longer a frontend setting (migration
+  20261202000002); the RingCentral admin page loads it with its other settings.
+
 ## 0.0.22 (2026-11-30)
 
 - Upstream sync to zammad develop 4be6abe8c5 (70 commits since the 0.0.21 sync); merged without conflicts.

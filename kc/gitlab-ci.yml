@@ -73,6 +73,16 @@ verify-sms-blocklist:
     - gem install --no-document rspec:3.13.2 activesupport:8.1.4
     - ruby -S rspec --options /dev/null kc/spec/unit/sms_ticket_blocklist_spec.rb
 
+# Teams sender blocklist: blocked senders (bots, assistants) never create a
+# user, ticket or article, and stay out of context notes.
+verify-teams-blocklist:
+  stage: test
+  tags: [linux]
+  image: ruby:3.4-slim
+  script:
+    - gem install --no-document rspec:3.13.2 activesupport:8.1.4
+    - ruby -S rspec --options /dev/null kc/spec/unit/teams_sender_blocklist_spec.rb
+
 verify-graph-read-mail:
   stage: test
   tags: [linux]
@@ -104,7 +114,7 @@ verify-frontend-load-order:
 
 build:
   extends: .docker-build
-  needs: [verify-patches, test-conversation-reopen, test-conversation-ticket-lookup, verify-sms-blocklist, verify-graph-read-mail, verify-group-chats, verify-frontend-load-order]
+  needs: [verify-patches, test-conversation-reopen, test-conversation-ticket-lookup, verify-sms-blocklist, verify-teams-blocklist, verify-graph-read-mail, verify-group-chats, verify-frontend-load-order]
   variables:
     IMAGE: zammad-kc
     CONTEXT: .
