@@ -200,6 +200,7 @@ class Kc::PollTeamsChatMessagesJob < ApplicationJob
 
       from      = message['from'] || message[:from] || {}
       from_user = from['user'] || from[:user] || {}
+      from_app  = from['application'] || from[:application] || {}
       body      = message['body'] || message[:body] || {}
 
       sender_id = (from_user['id'] || from_user[:id]).to_s
@@ -211,20 +212,21 @@ class Kc::PollTeamsChatMessagesJob < ApplicationJob
       # directly in Teams and should be captured as an internal note.
       is_connected_account = sender_id.present? && sender_id == channel.options[:user_id].to_s
 
-      # Look up sender email via Graph API (cached per poll cycle)
+      # Look up sender email and UPN via Graph API (cached per poll cycle)
       sender_email = nil
+      sender_upn   = nil
       if sender_id.present?
         if @user_email_cache.key?(sender_id)
-          sender_email = @user_email_cache[sender_id]
+          sender_email, sender_upn = @user_email_cache[sender_id]
         else
           begin
             user_info = graph.get_user(sender_id)
-            sender_email = user_info['mail'] || user_info[:mail] ||
-                           user_info['userPrincipalName'] || user_info[:userPrincipalName]
+            sender_upn   = user_info['userPrincipalName'] || user_info[:userPrincipalName]
+            sender_email = user_info['mail'] || user_info[:mail] || sender_upn
           rescue => e
             Rails.logger.debug "KC Teams Poll: Could not fetch user #{sender_id}: #{e.message}"
           end
-          @user_email_cache[sender_id] = sender_email
+          @user_email_cache[sender_id] = [sender_email, sender_upn]
         end
       end
 
@@ -249,6 +251,10 @@ class Kc::PollTeamsChatMessagesJob < ApplicationJob
         from_user_id:      sender_id,
         from_display_name: from_user['displayName'] || from_user[:displayName],
         from_email:        sender_email,
+        from_upn:          sender_upn,
+        # Bots and apps post as an application, not a user (sender blocklist).
+        from_app_id:           from_app['id'] || from_app[:id],
+        from_app_display_name: from_app['displayName'] || from_app[:displayName],
         body_content:      body['content'] || body[:content],
         body_content_type: body['contentType'] || body[:contentType],
         created_at:        msg_created,

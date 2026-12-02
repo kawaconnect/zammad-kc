@@ -165,7 +165,7 @@ RSpec.describe Kc::SmsTicketBlocklist do
   end
 
   describe '.ensure_access!' do
-    let(:setting) { Struct.new(:preferences, :description).new({ permission: ['admin'] }, 'old text') }
+    let(:setting) { Struct.new(:preferences, :description, :frontend).new({ permission: ['admin'] }, 'old text', true) }
 
     before do
       allow(Permission).to receive(:create_if_not_exists)
@@ -179,12 +179,24 @@ RSpec.describe Kc::SmsTicketBlocklist do
       expect(Permission).to have_received(:create_if_not_exists).with(hash_including(name: 'admin.kc_sms_blocklist'))
       expect(setting.preferences[:permission]).to eq(['admin.kc_sms_blocklist'])
       expect(setting.description).to include('join its numbers with &')
+      expect(setting.frontend).to be(false)
+      expect(setting).to have_received(:save!)
+    end
+
+    # 0.0.23: frontend settings are served to signed-out visitors as well.
+    it 'takes a setting that is already on the permission out of the frontend config' do
+      setting.preferences[:permission] = ['admin.kc_sms_blocklist']
+      setting.description = described_class::DESCRIPTION
+      allow(setting).to receive(:save!)
+      described_class.ensure_access!
+      expect(setting.frontend).to be(false)
       expect(setting).to have_received(:save!)
     end
 
     it 'leaves an already migrated setting alone' do
       setting.preferences[:permission] = ['admin.kc_sms_blocklist']
       setting.description = described_class::DESCRIPTION
+      setting.frontend = false
       expect(setting).not_to receive(:save!)
       described_class.ensure_access!
     end
@@ -192,7 +204,7 @@ RSpec.describe Kc::SmsTicketBlocklist do
     it 'defines new installs with the narrow permission' do
       described_class.ensure_setting!
       expect(Setting).to have_received(:create_if_not_exists)
-        .with(hash_including(preferences: hash_including(permission: ['admin.kc_sms_blocklist'])))
+        .with(hash_including(preferences: hash_including(permission: ['admin.kc_sms_blocklist']), frontend: false))
     end
   end
 end

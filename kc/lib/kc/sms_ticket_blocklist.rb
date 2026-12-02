@@ -77,7 +77,10 @@ class Kc::SmsTicketBlocklist
       options:     { form: [{ display: 'Blocked numbers', null: true, name: SETTING_NAME, tag: 'textarea' }] },
       state:       '',
       preferences: { permission: [PERMISSION_NAME], validations: ['Setting::Validation::KcSmsTicketBlocklist'] },
-      frontend:    true,
+      # Never in the frontend config: that config is also served to signed-out
+      # visitors, which published the blocked numbers (fixed in 0.0.23). The
+      # admin page reads the value from the settings API.
+      frontend:    false,
     )
   end
 
@@ -96,10 +99,11 @@ class Kc::SmsTicketBlocklist
     ensure_setting!
     setting = Setting.find_by(name: SETTING_NAME)
     return if setting.nil?
-    return if setting.preferences[:permission] == [PERMISSION_NAME] && setting.description == DESCRIPTION
+    return if setting.preferences[:permission] == [PERMISSION_NAME] && setting.description == DESCRIPTION && !setting.frontend
 
     setting.preferences[:permission] = [PERMISSION_NAME]
     setting.description = DESCRIPTION
+    setting.frontend = false
     setting.save!
   end
 end

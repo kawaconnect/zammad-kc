@@ -50,6 +50,9 @@ class Channel::Driver::KcMicrosoftTeamsChat
     message_id = "teams_chat:#{message_data[:message_id]}"
     return nil if Ticket::Article.exists?(message_id: message_id)
 
+    # Blocked senders (bots, service accounts): no user, ticket or article.
+    return nil if blocked_sender?(message_data, channel)
+
     transaction_class = 'Transaction'.safe_constantize
     if transaction_class.nil?
       Rails.logger.error 'KC Teams Chat: Transaction class not found'
@@ -100,6 +103,30 @@ class Channel::Driver::KcMicrosoftTeamsChat
   end
 
   private
+
+  # True when the sender is on the Teams sender blocklist. The message is
+  # logged once (the poller re-reads recent messages every cycle) and, with
+  # quarantine on, kept in kc_teams_blocked_messages. Never raises: a broken
+  # blocklist must not stop ticket creation for everyone else.
+  def blocked_sender?(message_data, channel)
+    blocklist = 'Kc::TeamsSenderBlocklist'.safe_constantize
+    return false if blocklist.nil?
+
+    rule = blocklist.blocked_message(message_data)
+    return false if rule.nil?
+
+    recorder = 'Kc::TeamsBlockedMessage'.safe_constantize
+    first    = recorder.nil? || recorder.record(channel, message_data, rule, keep: blocklist.quarantine?)
+    if first
+      sender = message_data[:from_display_name].presence || message_data[:from_app_display_name].presence || 'unknown sender'
+      Rails.logger.info "KC Teams Chat: Blocked message #{message_data[:message_id]} in chat #{message_data[:chat_id]} " \
+                        "from #{sender} (blocklist entry #{rule}); no ticket or article"
+    end
+    true
+  rescue => e
+    Rails.logger.error "KC Teams Chat: sender blocklist check failed, message processed normally: #{e.message}"
+    false
+  end
 
   def process_message(message_data, channel, transaction_class, message_id)
     # Agent messages (sent from the Teams app, not Zammad): file on the chat's
@@ -360,10 +387,16 @@ class Channel::Driver::KcMicrosoftTeamsChat
     trigger_id = message_data[:message_id].to_s
     before_at  = message_data[:created_at].present? ? (Time.zone.parse(message_data[:created_at].to_s) rescue nil) : nil
 
+    blocklist = 'Kc::TeamsSenderBlocklist'.safe_constantize
+    blocked   = blocklist ? Setting.get(blocklist::SETTING_NAME).to_s : ''
+
     result   = graph.list_chat_messages(chat_id, top: [count + 5, 50].min)
     messages = (result['value'] || result[:value] || []).map { |m| m.with_indifferent_access }.select do |m|
       next false if m[:messageType].to_s != 'message'
       next false if m[:id].to_s == trigger_id
+      # Blocked senders stay out of the context note too (matched by id, app
+      # id and display name; a UPN entry needs a Graph lookup per message).
+      next false if blocked.present? && blocklist.blocked_graph_message?(m, blocked)
 
       created = Time.zone.parse(m[:createdDateTime].to_s) rescue nil
       before_at.nil? || created.nil? || created < before_at

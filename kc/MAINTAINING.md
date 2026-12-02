@@ -168,6 +168,7 @@ The `kc/` directory is deleted from the final image.
 | `test-conversation-reopen` | 15-minute reopen window (standalone, sqlite) | `ruby kc/test/recent_conversation_reopen_test.rb` |
 | `test-conversation-ticket-lookup` | texts thread into waiting tickets (standalone, sqlite) | `ruby kc/test/conversation_ticket_lookup_test.rb` |
 | `verify-sms-blocklist` | SMS ticket blocklist | `rspec --options /dev/null kc/spec/unit/sms_ticket_blocklist_spec.rb` |
+| `verify-teams-blocklist` | Teams sender blocklist | `rspec --options /dev/null kc/spec/unit/teams_sender_blocklist_spec.rb` |
 | `verify-graph-read-mail` | read mail import | `rspec --options /dev/null kc/spec/unit/microsoft_graph_inbound_read_mail_spec.rb` |
 | `verify-group-chats` | group text and group chat tickets | `rspec --options /dev/null kc/spec/unit/group_chats_spec.rb` |
 | `verify-frontend-load-order` | legacy CoffeeScript uses no `lib/app_post` class at load time | `python3 kc/script/check-frontend-load-order.py .` |

@@ -26,6 +26,11 @@ Zammad::Application.routes.draw do
     post   'teams_chat_channels/:id/sync_runs/:run_id/cancel', to: 'kc/teams_chat_channels#cancel_sync_run'
     delete 'teams_chat_channels/:id',          to: 'kc/teams_chat_channels#destroy'
 
+    # Teams sender blocklist (admin.kc_teams_blocklist)
+    get    'teams_chat_blocklist',             to: 'kc/teams_chat_blocklist#show'
+    put    'teams_chat_blocklist',             to: 'kc/teams_chat_blocklist#update'
+    get    'teams_chat_blocked_messages',      to: 'kc/teams_chat_blocklist#blocked_messages'
+
     # Teams Chat webhook (public, no auth, validated by clientState)
     post 'teams_chat_webhook', to: 'kc/teams_chat_webhook#webhook'
 

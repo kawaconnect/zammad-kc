@@ -21,6 +21,8 @@ class KcTeamsChat extends App.ControllerSubContent
     'click .js-viewSyncJobs':       'viewSyncJobs'
     'click .js-reauthenticate':     'reauthenticateAccount'
     'click .js-saveSettings':   'saveSettings'
+    'click .js-saveBlocklist':  'saveBlocklist'
+    'click .js-viewBlocked':    'viewBlocked'
 
   constructor: ->
     super
@@ -71,6 +73,8 @@ class KcTeamsChat extends App.ControllerSubContent
         sync_phone:                 @setting('kc_teams_directory_sync_phone', false)
         sync_job_title:             @setting('kc_teams_directory_sync_job_title', false)
         default_channel_id:         String(@setting('kc_teams_default_channel_id', '') || '')
+        blocked_senders:            @setting('kc_teams_chat_blocked_senders', '')
+        blocked_quarantine:         @setting('kc_teams_chat_blocked_quarantine', false) is true
     )
 
   addAccount: (e) =>
@@ -217,6 +221,65 @@ class KcTeamsChat extends App.ControllerSubContent
             failed = true
             @notify(type: 'error', msg: __('Failed to save settings.'))
         )
+
+  # The blocklist goes through its own endpoint, which validates every entry
+  # and answers with a readable error.
+  saveBlocklist: (e) =>
+    e.preventDefault()
+    form = $(e.currentTarget).closest('.kc-teams-blocklist')
+    @ajax(
+      id:          'kc_teams_chat_blocklist_save'
+      type:        'PUT'
+      url:         "#{@apiPath}/kc/teams_chat_blocklist"
+      data:        JSON.stringify(
+        blocked_senders: form.find('[name=blocked_senders]').val() || ''
+        quarantine:      form.find('[name=blocked_quarantine]').is(':checked')
+      )
+      processData: true
+      success: =>
+        @notify(type: 'success', msg: __('Blocked senders saved.'))
+        @load()
+      error: (xhr) =>
+        data = xhr.responseJSON || {}
+        @notify(type: 'error', msg: data.error || __('Failed to save blocked senders.'), timeout: 8000)
+    )
+
+  viewBlocked: (e) =>
+    e.preventDefault()
+    new KcTeamsChatBlockedMessages()
+
+
+# ---------------------------------------------------------------------------
+# Blocked messages, kept while "Keep Blocked Messages" is on
+# ---------------------------------------------------------------------------
+class KcTeamsChatBlockedMessages extends App.ControllerModal
+  head: __('Blocked Teams Messages')
+  buttonSubmit: false
+  buttonCancel: __('Close')
+  large: true
+
+  constructor: ->
+    super
+    @rows = null
+    @ajax(
+      id:   'kc_teams_chat_blocked_messages'
+      type: 'GET'
+      url:  "#{@apiPath}/kc/teams_chat_blocked_messages?limit=200"
+      success: (data) =>
+        @rows       = data.messages || []
+        @quarantine = data.quarantine
+        @update()
+      error: =>
+        @rows = []
+        @update()
+    )
+
+  content: ->
+    return App.i18n.translateContent('Loading...') if !@rows
+    App.view('kc_teams_chat/blocked_messages')(
+      rows:       @rows
+      quarantine: @quarantine
+    )
 
 
 # ---------------------------------------------------------------------------
