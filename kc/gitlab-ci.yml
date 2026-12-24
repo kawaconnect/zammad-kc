@@ -102,6 +102,17 @@ verify-group-chats:
     - gem install --no-document rspec:3.13.2 activesupport:8.1.4
     - ruby -S rspec --options /dev/null kc/spec/unit/group_chats_spec.rb
 
+# API health check: transient errors are retried inside the check, a ticket
+# opens only after 3 failed checks in a row, and only auth errors ask to
+# re-authenticate (ticket 1810084).
+verify-api-health-check:
+  stage: test
+  tags: [linux]
+  image: ruby:3.4-slim
+  script:
+    - gem install --no-document rspec:3.13.2 activesupport:8.1.4
+    - ruby -S rspec --options /dev/null kc/spec/unit/api_health_check_spec.rb
+
 # KC legacy-UI CoffeeScript must not use classes from lib/app_post (App.Event,
 # App.Utils, App.i18n, ...) at load time: they are defined after controllers, and
 # one load-time error leaves the whole UI on "Loading..." (2026-11-06).
@@ -114,7 +125,7 @@ verify-frontend-load-order:
 
 build:
   extends: .docker-build
-  needs: [verify-patches, test-conversation-reopen, test-conversation-ticket-lookup, verify-sms-blocklist, verify-teams-blocklist, verify-graph-read-mail, verify-group-chats, verify-frontend-load-order]
+  needs: [verify-patches, test-conversation-reopen, test-conversation-ticket-lookup, verify-sms-blocklist, verify-teams-blocklist, verify-graph-read-mail, verify-group-chats, verify-api-health-check, verify-frontend-load-order]
   variables:
     IMAGE: zammad-kc
     CONTEXT: .
