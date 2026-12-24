@@ -3,6 +3,25 @@
 Changes to the KawaConnect overlay (`kc/`) on top of upstream Zammad.
 Upstream's own changes are in the root `CHANGELOG.md`.
 
+## 0.0.24 (2026-12-24)
+
+- API health check no longer opens a ticket for a service that did not answer for a few seconds (ticket
+  1810084: Microsoft Graph returned HTTP 503 with `{"error":{"code":"UnknownError","message":""}}`, the ticket
+  said " (UnknownError)" and asked to re-authenticate, and closed itself 5 minutes later). New
+  `Kc::ApiHealthCheckResilience`, prepended to `Kc::ApiHealthCheckService` by the new initializer
+  `kc_api_health_check_resilience.rb`; the service file is unchanged.
+  - A check that fails with a transient error (timeout, connection error, HTTP 0, 5xx, 408, 429, empty error)
+    is tried again inside the same check: 3 tries, 2 s then 4 s backoff, Retry-After honoured up to 30 s.
+  - The alert ticket opens only after 3 failed checks in a row (about 15 minutes); a passing check resets the
+    count and closes the ticket as before. Settings `kc_api_health_check_failure_threshold`,
+    `kc_api_health_check_probe_attempts` and `kc_api_health_check_probe_backoff` (migration 20261224000001).
+  - Errors are classified: only HTTP 401, invalid_grant, consent and similar token errors ask to
+    re-authenticate. Transient errors say "The service did not answer, retrying.", anything else asks to check
+    the configuration. RingCentral no longer stores a transient error as an auth error.
+  - Tickets and notes record the HTTP status, response body, request id and tries instead of a bare message.
+    New `Kc::MicrosoftGraphErrorStatus` keeps the HTTP status and body on the error `MicrosoftGraph` raises.
+  - Spec `kc/spec/unit/api_health_check_spec.rb` (22 examples, runs against the unchanged service file).
+
 ## 0.0.23 (2026-12-02)
 
 - Upstream sync to zammad develop 159f44c85 (63 commits since 4be6abe8c5, fork merge 5911855be); merged
